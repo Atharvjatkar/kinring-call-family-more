@@ -1,0 +1,19 @@
+{
+  "name": "kinring",
+  "version": "1.0.0",
+  "description": "KinRing — Track 6 (Call Family More): Warm cadence radar, memory cues, milestone reminders, multilingual check-in starters, and connection streak calendar.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "keywords": [
+    "hackathon",
+    "family",
+    "friends",
+    "connections",
+    "cadence",
+    "sarvam"
+  ],
+  "license": "MIT"
+}

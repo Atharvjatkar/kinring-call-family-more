@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KinRing — Call Family &amp; Friends More</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <span class="ring ring-outer"></span>
+          <span class="ring ring-inner"></span>
+        </div>
+        <div>
+          <div class="brand-kicker">Resolution 06 · Keep people close</div>
+          <h1>KinRing</h1>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span id="sarvam-badge" class="pill pill-muted">Built-in Multilingual Helper</span>
+        <button id="open-add-contact" class="btn btn-primary" type="button">+ Add Loved One</button>
+      </div>
+    </header>
+
+    <section class="stats-strip" aria-label="Connection overview">
+      <article class="stat-card stat-urgent">
+        <div class="stat-label">Due / Overdue Today</div>
+        <div class="stat-value" id="stat-due">0</div>
+        <div class="stat-sub" id="stat-due-sub">Ready for a warm check-in</div>
+      </article>
+      <article class="stat-card stat-streak">
+        <div class="stat-label">Connection Streak</div>
+        <div class="stat-value"><span id="stat-streak">0</span> <small>days</small></div>
+        <div class="stat-sub" id="stat-streak-sub">Keep the daily rhythm gentle</div>
+      </article>
+      <article class="stat-card">
+        <div class="stat-label">Calls This Week</div>
+        <div class="stat-value" id="stat-week">0</div>
+        <div class="stat-sub" id="stat-month-sub">0 in the last 30 days</div>
+      </article>
+      <article class="stat-card">
+        <div class="stat-label">Upcoming Milestones</div>
+        <div class="stat-value" id="stat-milestones">0</div>
+        <div class="stat-sub">Birthdays &amp; moments in 30d</div>
+      </article>
+    </section>
+
+    <main class="main-grid">
+      <div class="primary-column">
+        <section class="panel" aria-labelledby="radar-heading">
+          <div class="panel-header">
+            <div>
+              <h2 id="radar-heading">Who to Call Today</h2>
+              <p class="panel-subtitle">Prioritized by your target cadence, overdue days, and upcoming milestones.</p>
+            </div>
+            <span class="pill pill-warm" id="radar-count-pill">0 on radar</span>
+          </div>
+          <div id="radar-list" class="radar-list"></div>
+        </section>
+
+        <section class="panel" aria-labelledby="circle-heading">
+          <div class="panel-header panel-header-wrap">
+            <div>
+              <h2 id="circle-heading">Your Circle</h2>
+              <p class="panel-subtitle">Everyone you care about, with memory cues and call cadences.</p>
+            </div>
+            <div class="circle-controls">
+              <div class="filter-tabs" role="tablist" aria-label="Filter circle">
+                <button class="tab active" data-filter="all" type="button">All</button>
+                <button class="tab" data-filter="family" type="button">Family</button>
+                <button class="tab" data-filter="close-friends" type="button">Close Friends</button>
+                <button class="tab" data-filter="due" type="button">Due / Overdue</button>
+              </div>
+              <input id="circle-search" class="search-input" type="search" placeholder="Search name or memory..." aria-label="Search contacts" />
+            </div>
+          </div>
+          <div id="circle-list" class="circle-grid"></div>
+        </section>
+      </div>
+
+      <aside class="side-column">
+        <section class="panel starter-panel" aria-labelledby="starter-heading">
+          <div class="panel-header">
+            <div>
+              <h2 id="starter-heading">Multilingual Greeting Helper</h2>
+              <p class="panel-subtitle">Craft a warm check-in message &amp; memory-aware conversation starters.</p>
+            </div>
+          </div>
+
+          <form id="starter-form" class="starter-form">
+            <label class="field">
+              <span>Person</span>
+              <select id="starter-contact"></select>
+            </label>
+            <div class="field-row">
+              <label class="field">
+                <span>Language</span>
+                <select id="starter-language"></select>
+              </label>
+              <label class="field">
+                <span>Tone</span>
+                <select id="starter-tone">
+                  <option value="warm">Warm</option>
+                  <option value="playful">Playful</option>
+                  <option value="gentle">Gentle</option>
+                </select>
+              </label>
+            </div>
+            <label class="field">
+              <span>Optional context</span>
+              <input id="starter-context" type="text" placeholder="e.g. Heading to Pune next weekend" />
+            </label>
+            <button class="btn btn-secondary btn-full" type="submit">Generate Warm Check-In</button>
+          </form>
+
+          <div id="starter-output" class="starter-output hidden" aria-live="polite">
+            <div class="starter-output-top">
+              <span class="pill pill-sage" id="starter-source-pill">Built-in</span>
+              <button id="copy-starter-btn" class="btn btn-ghost btn-sm" type="button">Copy Message</button>
+            </div>
+            <p class="starter-message" id="starter-message"></p>
+            <p class="starter-translit" id="starter-translit"></p>
+            <div class="starter-cues">
+              <div class="cues-title">Conversation Starters</div>
+              <ul id="starter-list"></ul>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="streak-heading">
+          <div class="panel-header">
+            <div>
+              <h2 id="streak-heading">Connection Streak Calendar</h2>
+              <p class="panel-subtitle">Past 35 days of calls, video chats &amp; voice notes.</p>
+            </div>
+            <span class="pill pill-sage" id="best-streak-pill">Best: 0d</span>
+          </div>
+          <div id="streak-calendar" class="streak-grid" aria-label="35-day connection heatmap"></div>
+          <div class="streak-legend">
+            <span>Less</span>
+            <span class="legend-box level-0"></span>
+            <span class="legend-box level-1"></span>
+            <span class="legend-box level-2"></span>
+            <span>More</span>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="milestones-heading">
+          <div class="panel-header">
+            <div>
+              <h2 id="milestones-heading">Upcoming Birthdays &amp; Moments</h2>
+              <p class="panel-subtitle">Next 30 days across your circle.</p>
+            </div>
+          </div>
+          <div id="milestones-list" class="milestones-list"></div>
+        </section>
+
+        <section class="panel" aria-labelledby="journal-heading">
+          <div class="panel-header">
+            <div>
+              <h2 id="journal-heading">Recent Call Journal</h2>
+              <p class="panel-subtitle">Memories captured right after hanging up.</p>
+            </div>
+          </div>
+          <div id="recent-calls-list" class="journal-list"></div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Log Call & Note Modal -->
+  <dialog id="log-call-dialog" class="modal">
+    <form id="log-call-form" class="modal-card">
+      <div class="modal-header">
+        <div>
+          <div class="modal-kicker">One-Click Check-In</div>
+          <h3 id="log-call-title">Log Call &amp; Memory Note</h3>
+        </div>
+        <button class="icon-btn" type="button" data-close-modal="log-call-dialog" aria-label="Close">&times;</button>
+      </div>
+
+      <input type="hidden" id="log-contact-id" />
+
+      <div class="memory-reminder" id="log-previous-cue"></div>
+
+      <div class="field-row">
+        <label class="field">
+          <span>Channel</span>
+          <select id="log-channel">
+            <option value="call">Phone Call</option>
+            <option value="video">Video Call</option>
+            <option value="voice-note">Voice Note</option>
+            <option value="visit">In-Person Visit</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Duration (minutes)</span>
+          <input id="log-duration" type="number" min="1" max="360" value="15" required />
+        </label>
+      </div>
+
+      <label class="field">
+        <span>How did it feel?</span>
+        <select id="log-mood">
+          <option value="Warm">Warm</option>
+          <option value="Happy">Happy</option>
+          <option value="Heartfelt">Heartfelt</option>
+          <option value="Energized">Energized</option>
+          <option value="Calm">Calm</option>
+        </select>
+      </label>
+
+      <label class="field">
+        <span>What did you talk about? (Memory cue)</span>
+        <textarea id="log-note" rows="3" placeholder="e.g. She tried a new millet recipe and showed me her balcony garden..." required></textarea>
+      </label>
+
+      <label class="field">
+        <span>Follow-up prompt for next call</span>
+        <input id="log-followup" type="text" placeholder="e.g. Ask how her Sunday temple visit went" />
+      </label>
+
+      <div class="modal-footer">
+        <button class="btn btn-ghost" type="button" data-close-modal="log-call-dialog">Cancel</button>
+        <button class="btn btn-primary" type="submit">Save Call &amp; Reset Cadence</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Add / Edit Contact Modal -->
+  <dialog id="contact-dialog" class="modal">
+    <form id="contact-form" class="modal-card">
+      <div class="modal-header">
+        <div>
+          <div class="modal-kicker">Your Circle</div>
+          <h3 id="contact-modal-title">Add Loved One</h3>
+        </div>
+        <button class="icon-btn" type="button" data-close-modal="contact-dialog" aria-label="Close">&times;</button>
+      </div>
+
+      <input type="hidden" id="contact-id" />
+
+      <div class="field-row">
+        <label class="field">
+          <span>Name *</span>
+          <input id="contact-name" type="text" placeholder="e.g. Dadi, Kabir" required />
+        </label>
+        <label class="field">
+          <span>Relationship</span>
+          <input id="contact-relationship" type="text" placeholder="e.g. Mother, College Friend" />
+        </label>
+      </div>
+
+      <div class="field-row">
+        <label class="field">
+          <span>Circle</span>
+          <select id="contact-circle">
+            <option value="family">Family</option>
+            <option value="close-friends">Close Friends</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Target Cadence (days) *</span>
+          <input id="contact-cadence" type="number" min="1" max="365" value="7" required />
+        </label>
+      </div>
+
+      <div class="field-row">
+        <label class="field">
+          <span>Preferred Language</span>
+          <select id="contact-language"></select>
+        </label>
+        <label class="field">
+          <span>Birthday (YYYY-MM-DD or MM-DD)</span>
+          <input id="contact-birthday" type="text" placeholder="1965-09-14 or 09-14" />
+        </label>
+      </div>
+
+      <div class="field-row">
+        <label class="field">
+          <span>Phone / Handle</span>
+          <input id="contact-phone" type="text" placeholder="+91 98..." />
+        </label>
+        <label class="field">
+          <span>Best Time to Call</span>
+          <input id="contact-best-time" type="text" placeholder="e.g. Evenings around 7 PM" />
+        </label>
+      </div>
+
+      <label class="field">
+        <span>Last Conversation Memory</span>
+        <textarea id="contact-last-note" rows="2" placeholder="Something warm to remember from last time..."></textarea>
+      </label>
+
+      <label class="field">
+        <span>Next Topic Prompt</span>
+        <input id="contact-next-topic" type="text" placeholder="Ask about..." />
+      </label>
+
+      <div class="modal-footer">
+        <button class="btn btn-ghost" type="button" data-close-modal="contact-dialog">Cancel</button>
+        <button class="btn btn-primary" type="submit">Save Person</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
