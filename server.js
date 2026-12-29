@@ -4,9 +4,10 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const sarvamSuite = require('./sarvam-suite');
 
 const DEFAULT_PORT = Number(process.env.PORT) || 3006;
-const DEFAULT_HOST = process.env.HOST || '127.0.0.1';
+const DEFAULT_HOST = process.env.HOST || '0.0.0.0';
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const DEFAULT_DATA_PATH = process.env.KINRING_DATA_PATH || path.join(__dirname, 'data', 'store.json');
 
@@ -34,6 +35,19 @@ const SUPPORTED_LANGUAGES = [
   'Malayalam',
   'Punjabi',
 ];
+
+const LANGUAGE_CODE_MAP = {
+  English: 'en-IN',
+  Hindi: 'hi-IN',
+  Marathi: 'mr-IN',
+  Tamil: 'ta-IN',
+  Telugu: 'te-IN',
+  Bengali: 'bn-IN',
+  Gujarati: 'gu-IN',
+  Kannada: 'kn-IN',
+  Malayalam: 'ml-IN',
+  Punjabi: 'pa-IN',
+};
 
 function toUtcDateKey(dateInput) {
   const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
@@ -658,12 +672,67 @@ function generateStarterFallback({ contact, language, tone = 'warm', context = '
   return {
     source: 'builtin',
     language: chosenLanguage,
+    languageCode: LANGUAGE_CODE_MAP[chosenLanguage] || 'en-IN',
     tone: chosenTone,
     message,
     transliteration: template.transliteration,
     starters: starters.slice(0, 3),
     memoryCue,
   };
+}
+
+async function summarizeCallNotesWithOptionalSarvam({
+  rawNotes,
+  contactName,
+  sarvamApiKey = '',
+  fetchImpl = globalThis.fetch,
+}) {
+  const clean = String(rawNotes || '').trim();
+  const fallback = {
+    source: 'builtin',
+    note: clean,
+    followUpTopic: `Follow up with ${contactName || 'them'} on what they shared next call.`,
+    mood: 'Warm',
+  };
+  if (!clean || !sarvamApiKey || typeof fetchImpl !== 'function') {
+    return fallback;
+  }
+  try {
+    const response = await fetchImpl('https://api.sarvam.ai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'api-subscription-key': sarvamApiKey,
+        Authorization: `Bearer ${sarvamApiKey}`,
+      },
+      body: JSON.stringify({
+        model: 'sarvam-105b-conversations',
+        temperature: 0.3,
+        max_tokens: 260,
+        messages: [
+          {
+            role: 'system',
+            content:
+              'Turn raw post-call notes into compact JSON: {"note":"1-2 warm summary sentences","followUpTopic":"1 specific next-call question","mood":"Warm|Happy|Heartfelt|Energized|Calm"}. Return JSON only.',
+          },
+          { role: 'user', content: `Contact: ${contactName || 'Loved one'}\nRaw notes: ${clean.slice(0, 800)}` },
+        ],
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) return fallback;
+    const payload = await response.json();
+    const parsed = sarvamSuite.parseJsonFromLLM(payload?.choices?.[0]?.message?.content || '');
+    if (!parsed || !parsed.note) return fallback;
+    return {
+      source: 'sarvam',
+      note: String(parsed.note).trim(),
+      followUpTopic: String(parsed.followUpTopic || fallback.followUpTopic).trim(),
+      mood: ['Warm', 'Happy', 'Heartfelt', 'Energized', 'Calm'].includes(parsed.mood) ? parsed.mood : 'Warm',
+    };
+  } catch {
+    return fallback;
+  }
 }
 
 async function generateStarterWithOptionalSarvam({
@@ -699,7 +768,7 @@ async function generateStarterWithOptionalSarvam({
         Authorization: `Bearer ${sarvamApiKey}`,
       },
       body: JSON.stringify({
-        model: 'sarvam-m',
+        model: 'sarvam-105b-conversations',
         temperature: 0.7,
         messages: [
           {
@@ -710,6 +779,7 @@ async function generateStarterWithOptionalSarvam({
           { role: 'user', content: prompt },
         ],
       }),
+      signal: AbortSignal.timeout(12000),
     });
 
     if (!response.ok) {
@@ -720,19 +790,36 @@ async function generateStarterWithOptionalSarvam({
     const content = payload?.choices?.[0]?.message?.content;
     if (!content) return fallback;
 
-    const jsonMatch = /\{[\s\S]*\}/.exec(content);
-    const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : content);
+    const parsed = sarvamSuite.parseJsonFromLLM(content);
 
     if (!parsed || typeof parsed.message !== 'string' || !parsed.message.trim()) {
       return fallback;
     }
 
+    let transliteration = typeof parsed.transliteration === 'string' ? parsed.transliteration.trim() : '';
+    const langCode = LANGUAGE_CODE_MAP[fallback.language] || 'en-IN';
+    if (!transliteration && langCode !== 'en-IN') {
+      try {
+        const tl = await sarvamSuite.transliterateText({
+          apiKey: sarvamApiKey,
+          fetchImpl,
+          input: parsed.message.trim(),
+          sourceLanguageCode: langCode,
+          targetLanguageCode: 'en-IN',
+        });
+        transliteration = tl.transliteratedText || '';
+      } catch {
+        // optional enrichment
+      }
+    }
+
     return {
       source: 'sarvam',
       language: fallback.language,
+      languageCode: langCode,
       tone: fallback.tone,
       message: parsed.message.trim(),
-      transliteration: typeof parsed.transliteration === 'string' ? parsed.transliteration.trim() : '',
+      transliteration,
       starters: Array.isArray(parsed.starters) && parsed.starters.length > 0
         ? parsed.starters.map((s) => String(s)).slice(0, 3)
         : fallback.starters,
@@ -860,6 +947,17 @@ function createServer(options = {}) {
     const now = getNow();
 
     try {
+      if (
+        await sarvamSuite.handleSarvamRoutes(req, res, pathname, method, {
+          apiKey: sarvamApiKey,
+          fetchImpl,
+          appName: 'KinRing',
+          appRole: 'warm multilingual family & friend connection coach',
+        })
+      ) {
+        return;
+      }
+
       if (pathname === '/api/health' && method === 'GET') {
         sendJson(res, 200, {
           ok: true,
@@ -1095,6 +1193,23 @@ function createServer(options = {}) {
         return;
       }
 
+      if (pathname === '/api/calls/summarize' && method === 'POST') {
+        const body = await readRequestBody(req);
+        const rawNotes = String(body.rawNotes || '').trim();
+        if (!rawNotes) {
+          sendJson(res, 400, { error: 'rawNotes is required.' });
+          return;
+        }
+        const summary = await summarizeCallNotesWithOptionalSarvam({
+          rawNotes,
+          contactName: body.contactName,
+          sarvamApiKey,
+          fetchImpl,
+        });
+        sendJson(res, 200, summary);
+        return;
+      }
+
       if (pathname === '/api/starter' && method === 'POST') {
         const body = await readRequestBody(req);
         const store = readStore(dataPath, now);
@@ -1154,9 +1269,12 @@ function createServer(options = {}) {
 }
 
 if (require.main === module) {
+  sarvamSuite.loadDotEnv(path.join(__dirname, '.env'));
+  const port = Number(process.env.PORT) || DEFAULT_PORT;
+  const host = process.env.HOST || DEFAULT_HOST;
   const server = createServer();
-  server.listen(DEFAULT_PORT, DEFAULT_HOST, () => {
-    console.log(`KinRing running at http://${DEFAULT_HOST}:${DEFAULT_PORT}`);
+  server.listen(port, host, () => {
+    console.log(`KinRing running at http://${host}:${port}`);
   });
 }
 

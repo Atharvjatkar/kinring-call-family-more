@@ -4,6 +4,7 @@
     activeFilter: 'all',
     searchQuery: '',
     lastGeneratedMessage: '',
+    lastGeneratedLangCode: 'en-IN',
   };
 
   const els = {
@@ -29,7 +30,9 @@
     starterMessage: document.getElementById('starter-message'),
     starterTranslit: document.getElementById('starter-translit'),
     starterList: document.getElementById('starter-list'),
+    speakStarterBtn: document.getElementById('speak-starter-btn'),
     copyStarterBtn: document.getElementById('copy-starter-btn'),
+    polishCallNoteBtn: document.getElementById('polish-call-note-btn'),
     bestStreakPill: document.getElementById('best-streak-pill'),
     streakCalendar: document.getElementById('streak-calendar'),
     milestonesList: document.getElementById('milestones-list'),
@@ -410,6 +413,7 @@
     });
 
     state.lastGeneratedMessage = result.message;
+    state.lastGeneratedLangCode = result.languageCode || 'en-IN';
     els.starterSourcePill.textContent =
       result.source === 'sarvam' ? `Sarvam AI · ${result.language}` : `Built-in · ${result.language}`;
     els.starterMessage.textContent = result.message;
@@ -472,6 +476,69 @@
       showToast(err.message);
     }
   });
+
+  if (els.speakStarterBtn) {
+    els.speakStarterBtn.addEventListener('click', async () => {
+      if (!state.lastGeneratedMessage) return;
+      els.speakStarterBtn.disabled = true;
+      els.speakStarterBtn.textContent = 'Speaking...';
+      try {
+        const res = await api('/api/sarvam/tts', {
+          method: 'POST',
+          body: JSON.stringify({
+            text: state.lastGeneratedMessage,
+            languageCode: state.lastGeneratedLangCode || 'en-IN',
+            speaker: 'simran_en_customer',
+          }),
+        });
+        if (res.audioBase64) {
+          const audio = new Audio(`data:${res.mimeType || 'audio/wav'};base64,${res.audioBase64}`);
+          await audio.play();
+          showToast('Playing Bulbul v4 voice greeting');
+        } else if ('speechSynthesis' in window) {
+          window.speechSynthesis.speak(new SpeechSynthesisUtterance(state.lastGeneratedMessage));
+          showToast('Playing browser speech preview');
+        }
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        els.speakStarterBtn.disabled = false;
+        els.speakStarterBtn.textContent = 'Listen (Bulbul v4)';
+      }
+    });
+  }
+
+  if (els.polishCallNoteBtn) {
+    els.polishCallNoteBtn.addEventListener('click', async () => {
+      const rawNotes = (els.logNote.value || '').trim();
+      if (!rawNotes) {
+        showToast('Write a quick call note first.');
+        return;
+      }
+      els.polishCallNoteBtn.disabled = true;
+      els.polishCallNoteBtn.textContent = 'Polishing...';
+      try {
+        const res = await api('/api/calls/summarize', {
+          method: 'POST',
+          body: JSON.stringify({
+            rawNotes,
+            contactName: els.logCallTitle.textContent.replace('Log Call with ', ''),
+          }),
+        });
+        els.logNote.value = res.note;
+        if (!els.logFollowup.value.trim() && res.followUpTopic) {
+          els.logFollowup.value = res.followUpTopic;
+        }
+        if (res.mood) els.logMood.value = res.mood;
+        showToast(`Polished via ${res.source === 'sarvam' ? 'Sarvam AI (105B)' : 'built-in helper'}`);
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        els.polishCallNoteBtn.disabled = false;
+        els.polishCallNoteBtn.textContent = 'AI Extract Follow-Up';
+      }
+    });
+  }
 
   els.copyStarterBtn.addEventListener('click', async () => {
     if (!state.lastGeneratedMessage) return;

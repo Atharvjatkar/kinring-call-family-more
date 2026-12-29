@@ -119,7 +119,10 @@
           <div id="starter-output" class="starter-output hidden" aria-live="polite">
             <div class="starter-output-top">
               <span class="pill pill-sage" id="starter-source-pill">Built-in</span>
-              <button id="copy-starter-btn" class="btn btn-ghost btn-sm" type="button">Copy Message</button>
+              <div style="display:flex;gap:0.4rem;align-items:center;">
+                <button id="speak-starter-btn" class="btn btn-ghost btn-sm" type="button">Listen (Bulbul v4)</button>
+                <button id="copy-starter-btn" class="btn btn-ghost btn-sm" type="button">Copy Message</button>
+              </div>
             </div>
             <p class="starter-message" id="starter-message"></p>
             <p class="starter-translit" id="starter-translit"></p>
@@ -214,7 +217,10 @@
       </label>
 
       <label class="field">
-        <span>What did you talk about? (Memory cue)</span>
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span>What did you talk about? (Memory cue)</span>
+          <button id="polish-call-note-btn" class="btn btn-ghost btn-sm" type="button">AI Extract Follow-Up</button>
+        </div>
         <textarea id="log-note" rows="3" placeholder="e.g. She tried a new millet recipe and showed me her balcony garden..." required></textarea>
       </label>
 
@@ -310,5 +316,6 @@
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <script src="/app.js"></script>
+  <script src="/sarvam-widget.js" defer></script>
 </body>
 </html>

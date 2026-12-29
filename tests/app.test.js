@@ -332,7 +332,18 @@ describe('KinRing HTTP API and static file server', () => {
       assert.equal(sarvamData.source, 'sarvam');
       assert.equal(sarvamData.language, 'Tamil');
       assert.match(sarvamData.message, /வணக்கம்/);
+      assert.equal(sarvamData.languageCode, 'ta-IN');
       assert.equal(sarvamData.starters.length, 2);
+
+      const sumRes = await fetch(`${sarvamInstance.baseUrl}/api/calls/summarize`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          rawNotes: 'Talked to Paati about temple festival and mango harvest',
+          contactName: 'Paati',
+        }),
+      });
+      assert.equal(sumRes.status, 200);
     } finally {
       await sarvamInstance.close();
       fs.rmSync(tempSarvam.dir, { recursive: true, force: true });
